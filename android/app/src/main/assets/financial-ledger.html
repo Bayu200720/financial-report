@@ -102,8 +102,6 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .tools{display:flex;gap:0.5rem;flex-wrap:wrap}
 .tools .btn{flex:1 1 8.75rem}
 .tools input[hidden]{display:none}
-.editnote{margin:0 0 0.625rem;padding:0.5rem 0.75rem;border:2px solid var(--blue);border-radius:12px;background:var(--shade);font-weight:800;font-size:0.8125rem;color:var(--t-blue)}
-.editnote[hidden]{display:none}
 .pdfrev{margin-top:0.75rem;padding:0.75rem;border:2px dashed var(--line);border-radius:16px;background:var(--shade)}
 .pdfrev[hidden]{display:none}
 .pdfrow{display:grid;grid-template-columns:auto 8.75rem minmax(0,1fr) 7rem 7.5rem;gap:0.5rem;align-items:center;margin-bottom:0.5rem}
@@ -111,6 +109,13 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .pdfrow input[type=checkbox]{width:1.375rem;height:1.375rem;min-height:0;accent-color:var(--acc)}
 @media(max-width:640px){.pdfrow{grid-template-columns:auto 1fr 1fr}.pdfrow .grow,.pdfrow input[data-f=desc]{grid-column:1/-1}}
 .impmsg-ok{color:var(--inc)}.impmsg-bad{color:var(--exp)}
+.modal{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:0.75rem;background:rgba(0,0,0,.5);overflow:auto}
+.modal[hidden]{display:none}
+.modal-card{width:100%;max-width:40rem;max-height:calc(100vh - 1.5rem);overflow:auto;background:var(--card);border:2px solid var(--line);border-bottom-width:4px;border-radius:20px;padding:1rem;text-align:left}
+.modal-head{display:flex;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.75rem}
+.modal-head h2{margin:0}
+.modal-foot{display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.75rem}
+@media(min-width:641px){.modal{align-items:center}}
 
 .rec-head{display:flex;justify-content:space-between;align-items:center;gap:0.625rem;margin-bottom:0.75rem}
 .scan{margin:0 0 0.875rem;padding:0.75rem;border:1px dashed var(--line);border-radius:12px;background:var(--bg)}
@@ -493,7 +498,7 @@ h1{padding:0}
       <div id="linkrows"></div>
       <button class="btn ghost" id="linkadd" type="button">+ Add another effect</button>
     </div>
-    <div class="full"><div class="editnote" id="editnote" hidden role="status"></div><button class="btn" id="add" type="button">Add transaction</button> <button class="btn ghost" id="editcancel" type="button" hidden>Cancel</button> <span id="msg" class="sub" role="status"></span></div>
+    <div class="full"><button class="btn" id="add" type="button">Add transaction</button> <span id="msg" class="sub" role="status"></span></div>
   </form>
 </section>
 </div>
@@ -599,6 +604,48 @@ h1{padding:0}
 </div>
 </div>
 
+<div class="modal" id="editmodal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="edittitle">
+    <div class="modal-head">
+      <h2 id="edittitle">Edit transaction</h2>
+      <button type="button" class="x" id="editx" aria-label="Close">×</button>
+    </div>
+    <div class="grid">
+      <div><label for="eddate">Date</label><input type="date" id="eddate"></div>
+      <div><label for="edamount">Amount</label><input type="text" id="edamount" inputmode="decimal" autocomplete="off" aria-describedby="edamtfmt"><div class="sub u-amt" id="edamtfmt" aria-live="polite"></div></div>
+      <div class="full"><label>Type</label>
+        <div class="seg5" role="radiogroup" aria-label="Transaction type">
+          <input type="radio" name="edtype" id="e-exp" value="expense"><label for="e-exp">Expense</label>
+          <input type="radio" name="edtype" id="e-inc" value="income"><label for="e-inc">Income</label>
+          <input type="radio" name="edtype" id="e-ast" value="asset"><label for="e-ast">Asset</label>
+          <input type="radio" name="edtype" id="e-lia" value="liability"><label for="e-lia">Liability</label>
+          <input type="radio" name="edtype" id="e-cap" value="capital"><label for="e-cap">Capital</label>
+        </div>
+        <div class="sub u-mt6" id="edtypehint"></div>
+      </div>
+      <div class="full" id="eddirwrap" hidden><label>Change</label>
+        <div class="seg" role="radiogroup" aria-label="Increase or decrease">
+          <input type="radio" name="eddir" id="e-in" value="in"><label for="e-in">Increase</label>
+          <input type="radio" name="eddir" id="e-out" value="out"><label for="e-out">Decrease</label>
+        </div>
+      </div>
+      <div><label for="edcat">Category</label><select id="edcat"></select></div>
+      <div><label for="eddesc">Description</label><input id="eddesc" autocomplete="off" placeholder="Optional note"></div>
+      <div class="full lbox">
+        <div class="lhead">Balance sheet effect <span class="tag">automatic</span></div>
+        <div class="sub u-m688" id="edhint"></div>
+        <div id="edlinks"></div>
+        <button class="btn ghost" id="edadd" type="button">+ Add another effect</button>
+      </div>
+      <div class="full"><div class="sub impmsg-bad" id="editmsg" role="status"></div></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="editsave" type="button">Save changes</button>
+      <button class="btn ghost" id="editcancel" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <nav class="tabbar" id="tabbar" role="tablist" aria-label="Main menu">
   <button class="tab" id="tab-home" role="tab" type="button" data-page="home" aria-selected="true" aria-controls="page-home"><span class="ti" aria-hidden="true">&#127968;</span><span class="tl2">Home</span></button>
   <button class="tab" id="tab-report" role="tab" type="button" data-page="report" aria-selected="false" aria-controls="page-report" tabindex="-1"><span class="ti" aria-hidden="true">&#128202;</span><span class="tl2">Reports</span></button>
@@ -608,7 +655,7 @@ h1{padding:0}
 <script>'use strict';
 let KEY='fin_ledger_tx_v1',CK='fin_ledger_cur_v1',BK='fin_ledger_budget_v1',tx=[],cur='IDR',budget=0;
 const $=i=>document.getElementById(i);
-let BS_TYPES=['asset','liability','capital'],links=[],editId=null,CATK='fin_ledger_cats_v1',customCats={expense:[],income:[],asset:[],liability:[],capital:[]},LT={income:['asset','liability'],expense:['asset','liability'],liability:['asset','capital'],capital:['asset','liability'],asset:['asset','liability','capital']};
+let BS_TYPES=['asset','liability','capital'],links=[],CATK='fin_ledger_cats_v1',customCats={expense:[],income:[],asset:[],liability:[],capital:[]},LT={income:['asset','liability'],expense:['asset','liability'],liability:['asset','capital'],capital:['asset','liability'],asset:['asset','liability','capital']};
 const LH={income:'Income earned: Asset increase if received (cash, bank or receivable), or Liability decrease if it clears an advance. Profit already flows into Capital through retained earnings.',expense:'Expense incurred: Asset decrease if paid now, or Liability increase if still payable. Use two effects for part-paid. The loss already flows into Capital through retained earnings.',liability:'Pick the matching effect, such as Asset increase when funds are received or Asset decrease when you repay. Choose Opening balance to pair it with Opening balance equity automatically.',capital:'Capital can raise or reduce Assets and Liabilities, for example cash contributed or a debt settled. Choose Opening balance to pair it with Opening balance equity automatically.',asset:'Pay with an Asset decrease, or buy on credit with a Liability increase. Choose Opening balance to pair it with Opening balance equity automatically.'};
 const NONE_OK={asset:1,liability:1,capital:1},OBE='Opening balance equity';
 const TLABEL={expense:'Expense',income:'Income',asset:'Asset',liability:'Liability',capital:'Capital'};
@@ -859,49 +906,102 @@ function chart(k){
   return s+'<line x1="0" x2="'+W+'" y1="'+(pt+ch)+'" y2="'+(pt+ch)+'" stroke="var(--line)"/></svg>';
 }
 
-const TYPE_RADIO={expense:'t-exp',income:'t-inc',asset:'t-ast',liability:'t-lia',capital:'t-cap'};
-function formValues(){
-  return{date:$('date').value,category:($('cat').value||'').trim(),amount:amtVal(),type:document.querySelector('input[name=type]:checked').value};
+/*EDIT-MODAL-JS-START*/
+const ED_TYPE={expense:'e-exp',income:'e-inc',asset:'e-ast',liability:'e-lia',capital:'e-cap'};
+let edRec=null,edLinks=[];
+function edType(){const r=document.querySelector('input[name=edtype]:checked');return r?r.value:'expense'}
+function edDir(){const r=document.querySelector('input[name=eddir]:checked');return r?r.value:'in'}
+function edAmount(){return parseMoney($('edamount').value)}
+function fillEdCat(keep){
+  const t=edType(),el=$('edcat'),cs=catList(t);
+  el.innerHTML=cs.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  if(keep&&cs.indexOf(keep)>-1)el.value=keep;else if(cs.length)el.value=cs[0];
 }
-function resetForm(){
-  editId=null;$('add').textContent='Add transaction';$('editcancel').hidden=true;$('editnote').hidden=true;
-  $('amount').value='';$('amtfmt').textContent='';$('desc').value='';links=defLinks();updateTypeUI();
+function renderEdLinks(){
+  const t=edType(),allow=LT[t]||[],canNone=!!NONE_OK[t];
+  $('edhint').textContent=LH[t]||'';
+  edLinks.forEach(l=>{if(l.t!=='none'&&allow.indexOf(l.t)<0)l.t=canNone?'none':(allow[0]||'asset')});
+  if(!edLinks.length)edLinks=[{t:canNone?'none':(allow[0]||'asset'),dir:edDir(),cat:'',amt:''}];
+  $('edlinks').innerHTML=edLinks.map((l,i)=>{
+    const tgt=(canNone?opt('none','Opening balance (auto-balance)',l.t==='none'):'')+allow.map(a=>opt(a,TLABEL[a],l.t===a)).join('');
+    let h=`<div class="lrow"><select data-edi="${i}" data-ef="t" aria-label="Effect on">${tgt}</select>`;
+    if(l.t==='none')return h+'</div>';
+    const os=accOpts(l.t),vals=os.map(o=>o.v),cat=l.cat&&vals.indexOf(l.cat)>-1?l.cat:(vals[0]||'');l.cat=cat;
+    h+=`<select data-edi="${i}" data-ef="dir" aria-label="Direction">${opt('in','Increase',l.dir==='in')}${opt('out','Decrease',l.dir==='out')}</select><select data-edi="${i}" data-ef="cat" aria-label="Account">${os.map(o=>opt(esc(o.v),esc(o.label),o.v===cat)).join('')}</select>`;
+    if(edLinks.length>1)h+=(i===0?`<input data-edi="0" data-ef="amt" inputmode="decimal" value="${esc(l.amt||'')}" placeholder="Amount of this effect" aria-label="Amount of first effect">`:'<input id="edrem" readonly aria-label="Remaining amount"><button class="x" type="button" data-edrm="1" aria-label="Remove second effect">\u00d7 Remove</button>');
+    return h+'</div>';
+  }).join('');
+  $('edadd').hidden=edLinks.length>1||edLinks[0].t==='none';
+  edRem();
 }
-function startEdit(id){
+function edRem(){const el=$('edrem');if(el&&edLinks.length){const a=edAmount(),a0=parseMoney(edLinks[0].amt||'');el.value=a>0?fmt(Math.max(0,a-a0)):''}}
+function buildEdLinks(amt){
+  const act=edLinks.filter(l=>l.t!=='none');if(!act.length)return[];
+  let a0=amt,a1=0;
+  if(edLinks.length>1){a0=parseMoney(edLinks[0].amt||'');a1=amt-a0;
+    if(!(a0>0)||!(a1>0)){$('editmsg').textContent='With two effects, the first amount must be above zero and below the transaction amount.';return false}}
+  return edLinks.map((l,i)=>{let c=l.cat||'',acc;
+    if(c.charAt(0)==='@'){const ca=accts.filter(x=>'@'+x.id===c)[0];if(ca){acc=ca.id;c=accLabel(ca,accts)}else c=''}
+    const o={t:l.t,dir:l.dir,cat:c||(l.t==='liability'?'Accounts payable':'Bank'),amt:i?a1:a0};if(acc)o.acc=acc;return o});
+}
+function openEdit(id){
   const rec=tx.filter(t=>String(t.id)===String(id))[0];if(!rec)return;
-  editId=rec.id;
-  $('date').value=rec.date;
-  document.getElementById(TYPE_RADIO[rec.type]||'t-exp').checked=true;
-  document.getElementById(rec.dir==='out'?'d-out':'d-in').checked=true;
+  edRec=rec;
+  $('eddate').value=rec.date;
+  document.getElementById(ED_TYPE[rec.type]||'e-exp').checked=true;
+  document.getElementById(rec.dir==='out'?'e-out':'e-in').checked=true;
+  $('eddirwrap').hidden=BS_TYPES.indexOf(rec.type)<0;
   if(catList(rec.type).indexOf(rec.category)<0)addCategory(rec.type,rec.category);
-  fillCat(rec.category);$('cat').value=rec.category;
-  $('desc').value=rec.desc||'';
-  $('amount').value=numFmt(rec.amount);updAmtFmt();
-  links=(rec.links||[]).map(l=>({t:l.t,dir:l.dir,cat:(l.t==='asset'&&l.acc)?'@'+l.acc:(l.cat||''),amt:l.amt}));
-  if(!links.length)links=[{t:'none',dir:rec.dir==='out'?'out':'in',cat:'',amt:''}];
-  if(links.length>1)links[0].amt=numFmt(links[0].amt);else links[0].amt='';
-  updateTypeUI();
-  $('add').textContent='Save changes';$('editcancel').hidden=false;
-  $('editnote').hidden=false;$('editnote').textContent='Editing '+rec.date+' · '+rec.category+'. Change anything, then save.';
-  $('msg').textContent='';
-  try{$('amount').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}
+  fillEdCat(rec.category);
+  $('eddesc').value=rec.desc||'';
+  $('edamount').value=numFmt(rec.amount);$('edamtfmt').textContent=fmt(rec.amount);
+  edLinks=(rec.links||[]).map(l=>({t:l.t,dir:l.dir,cat:(l.t==='asset'&&l.acc)?'@'+l.acc:(l.cat||''),amt:l.amt}));
+  if(!edLinks.length)edLinks=[{t:NONE_OK[rec.type]?'none':((LT[rec.type]||['asset'])[0]),dir:rec.dir||'in',cat:'',amt:''}];
+  if(edLinks.length>1)edLinks[0].amt=numFmt(edLinks[0].amt);else edLinks[0].amt='';
+  renderEdLinks();
+  $('editmsg').textContent='';
+  $('editmodal').hidden=false;document.body.style.overflow='hidden';
+  try{$('edamount').focus();$('edamount').select()}catch(e){}
 }
-function saveEdit(){
-  const i=tx.findIndex(t=>String(t.id)===String(editId));
-  if(i<0){resetForm();render();return}
-  const v=formValues();
-  if(!v.date||!v.category||!(v.amount>0)){$('msg').textContent='Choose a date and a category, and enter an amount greater than zero.';return}
-  const lk=buildLinks(v.amount);if(lk===false)return;
-  const rec=tx[i];
-  rec.date=v.date;rec.category=v.category;rec.desc=$('desc').value.trim();rec.amount=v.amount;rec.type=v.type;
-  if(BS_TYPES.indexOf(v.type)>-1)rec.dir=curDir();else delete rec.dir;
+function closeEdit(){
+  $('editmodal').hidden=true;document.body.style.overflow='';edRec=null;edLinks=[];
+}
+function saveEditModal(){
+  const rec=edRec;if(!rec)return;
+  const date=$('eddate').value,amt=edAmount(),type=edType(),cat=($('edcat').value||'').trim(),desc=$('eddesc').value.trim();
+  if(!date||!cat||!(amt>0)){$('editmsg').textContent='Choose a date and a category, and enter an amount greater than zero.';return}
+  const lk=buildEdLinks(amt);if(lk===false)return;
+  rec.date=date;rec.category=cat;rec.desc=desc;rec.amount=amt;rec.type=type;
+  if(BS_TYPES.indexOf(type)>-1)rec.dir=edDir();else delete rec.dir;
   if(lk.length)rec.links=lk;else delete rec.links;
   delete rec.auto;balanceEntry(rec);
-  save();$('month').value=v.date.slice(0,7);if(PM==='year')yearOptions(v.date.slice(0,4));
-  resetForm();render();$('msg').textContent='Transaction updated.';
+  save();$('month').value=date.slice(0,7);if(PM==='year')yearOptions(date.slice(0,4));
+  closeEdit();render();$('msg').textContent='Transaction updated.';
 }
+$('edamount').oninput=function(){maskMoney(this);$('edamtfmt').textContent=this.value?fmt(edAmount()):'';edRem()};
+Array.prototype.forEach.call(document.querySelectorAll('input[name=edtype]'),r=>{r.onchange=()=>{
+  $('eddirwrap').hidden=BS_TYPES.indexOf(edType())<0;
+  fillEdCat();
+  edLinks=[];renderEdLinks();
+}});
+$('edlinks').onchange=e=>{const el=e.target,i=el.getAttribute('data-edi'),f=el.getAttribute('data-ef');
+  if(i===null||(f!=='t'&&f!=='dir'&&f!=='cat'))return;edLinks[+i][f]=el.value;
+  if(f==='t'){edLinks[+i].cat='';if(el.value==='none'&&edLinks.length>1)edLinks.length=1}
+  renderEdLinks()};
+$('edlinks').oninput=e=>{const el=e.target,i=el.getAttribute('data-edi'),f=el.getAttribute('data-ef');if(i===null||!f)return;
+  if(f==='amt'){maskMoney(el);edLinks[0].amt=el.value;edRem()}else if(f==='cat')edLinks[+i].cat=el.value};
+$('edlinks').onclick=e=>{if(e.target.getAttribute&&e.target.getAttribute('data-edrm')){edLinks.length=1;renderEdLinks()}};
+$('edadd').onclick=()=>{const t=edType(),f=edLinks[0]||{t:'asset',dir:'in'};
+  let n={t:t==='expense'?'liability':'asset',dir:f.dir==='out'?'out':'in',cat:'',amt:''};
+  if((LT[t]||[]).indexOf(n.t)<0)n.t=(LT[t]||['asset'])[0];
+  edLinks.push(n);renderEdLinks()};
+$('editsave').onclick=saveEditModal;
+$('editcancel').onclick=closeEdit;
+$('editx').onclick=closeEdit;
+$('editmodal').onclick=e=>{if(e.target===$('editmodal'))closeEdit()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('editmodal').hidden)closeEdit()});
+/*EDIT-MODAL-JS-END*/
 $('add').onclick=()=>{
-  if(editId!==null){saveEdit();return}
   const date=$('date').value,cat=($('cat').value||'').trim(),amt=amtVal(),type=document.querySelector('input[name=type]:checked').value;
   if(!date||!cat||!(amt>0)){$('msg').textContent='Choose a date and a category, and enter an amount greater than zero.';return}
   const nt={id:Date.now(),date:date,category:cat,desc:$('desc').value.trim(),amount:amt,type:type};if(BS_TYPES.indexOf(type)>-1)nt.dir=curDir();
@@ -909,12 +1009,11 @@ $('add').onclick=()=>{
   save();$('month').value=date.slice(0,7);if(PM==='year')yearOptions(date.slice(0,4));$('amount').value='';$('amtfmt').textContent='';$('desc').value='';
   $('msg').textContent='Transaction added.';links=defLinks();render();
 };
-$('editcancel').onclick=()=>{resetForm();$('msg').textContent='';render()};
 $('list').onclick=e=>{
   const ed=e.target.getAttribute('data-edit');
-  if(ed!==null&&ed!==undefined){startEdit(ed);return}
+  if(ed!==null&&ed!==undefined){openEdit(ed);return}
   const id=e.target.getAttribute('data-id');
-  if(id&&ask('Delete this transaction?')){tx=tx.filter(t=>String(t.id)!==id);if(editId!==null&&String(editId)===String(id))resetForm();save();render()}};
+  if(id&&ask('Delete this transaction?')){tx=tx.filter(t=>String(t.id)!==id);save();render()}};
 $('budbtn').onclick=()=>{setBudgetEditing($('budedit').hidden)};
 $('budget').oninput=function(){maskMoney(this)};
 $('budget').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('budsave').onclick()}};
