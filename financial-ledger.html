@@ -1231,6 +1231,52 @@ async function pdfLines(file,onProgress){
   return lines;
 }
 function pdfNumber(v){const n=normAmount(v);return isNaN(n)?0:Math.abs(n)}
+const MONTH_NO={jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,agt:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};
+const MONTH_KEYS=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+function edits(a,b){
+  if(a===b)return 0;
+  const m=a.length,n=b.length,dp=[];
+  for(let i=0;i<=m;i++)dp[i]=[i];
+  for(let j=0;j<=n;j++)dp[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return dp[m][n];
+}
+function monthNo(s){
+  const k=String(s||'').toLowerCase().replace(/[^a-z]/g,'').slice(0,3);
+  if(MONTH_NO[k])return MONTH_NO[k];
+  if(!k)return 0;
+  let best=0,bd=9;
+  MONTH_KEYS.forEach((mk,i)=>{const d=edits(k,mk);if(d<bd){bd=d;best=i+1}});
+  return bd<=1?best:0;
+}
+function tupleDate(y,m,d){
+  y=+y;m=+m;d=+d;
+  if(y<100){const nowY=new Date().getFullYear();y+=2000;if(y>nowY+1&&y-10>=2000)y-=10}
+  if(!(y>=1900&&y<2100)||!(m>=1&&m<=12)||!(d>=1&&d<=31))return '';
+  const iso=y+'-'+('0'+m).slice(-2)+'-'+('0'+d).slice(-2);
+  return validDate(iso)?iso:'';
+}
+/* Handles 2021-04-03, 03/04/2021, 03/04 (year from the statement), and compact scan dates like 3APR21 or 16APRIL. */
+function pdfDateIn(line,yearHint){
+  let m;
+  if(m=line.match(/\b(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})\b/))return tupleDate(m[1],m[2],m[3]);
+  if(m=line.match(/\b(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\b/))return tupleDate(m[3],m[2],m[1]);
+  if(m=line.match(/\b[Il|]{0,2}(\d{1,2})[-\/.](\d{1,2})\b/))return tupleDate(yearHint,m[2],m[1]);
+  if(m=line.match(/\b[Il|]{0,2}(\d{1,2})\s*[-/. ]?\s*([A-Za-z]{3,10})\.?,?\s*[-/. ]?\s*(\d{2,4})\b/)){
+    const mo=monthNo(m[2]);if(mo)return tupleDate(m[3],mo,m[1]);
+  }
+  if(m=line.match(/\b[Il|]{0,2}(\d{1,2})\s*[-/. ]?\s*([A-Za-z]{3,10})\.?\b/)){
+    const mo=monthNo(m[2]);if(mo)return tupleDate(yearHint,mo,m[1]);
+  }
+  return '';
+}
+function pdfYear(lines){
+  const text=lines.join(' ');
+  const y4=text.match(/\b(20\d{2})\b/);
+  if(y4)return +y4[1];
+  const compact=text.match(/\b\d{1,2}[A-Za-z]{3}(\d{2})\b/);
+  return compact?2000+(+compact[1]):new Date().getFullYear();
+}
 function parsePdfRows(lines){
   const out=[],seen={},yearHint=pdfYear(lines);
   const numRe=/\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})/g;
