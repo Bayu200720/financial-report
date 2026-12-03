@@ -581,7 +581,7 @@ h1{padding:0}
 <div class="page" id="page-import" role="tabpanel" aria-labelledby="tab-import" hidden>
   <section class="card u-m0014">
     <h2>Import bank statement</h2>
-    <p class="sub">Bring in a PDF statement (mutasi rekening). The text is read in this browser; nothing is uploaded. You review every row before it becomes a transaction.</p>
+    <p class="sub">Bring in a PDF statement (mutasi rekening). Text or scanned pages both work: scans are read with OCR, which needs internet the first time. Nothing is uploaded, and you review every row before it becomes a transaction.</p>
     <div class="tools">
       <button class="btn" id="pdfimp" type="button">Choose PDF</button>
       <input type="file" id="pdffile" accept=".pdf,application/pdf" hidden>
@@ -1165,26 +1165,57 @@ function loadPdfJs(){
   }).catch(e=>{pdfLoading=null;throw e});
   return pdfLoading;
 }
-async function pdfLines(file){
+function pdfPageLines(items){
+  const rows=new Map();
+  items.forEach(it=>{
+    if(!it.str||!it.str.trim())return;
+    const k=Math.round(it.transform[5]/2);
+    if(!rows.has(k))rows.set(k,{y:it.transform[5],items:[]});
+    rows.get(k).items.push({x:it.transform[4],s:it.str});
+  });
+  const out=[];
+  Array.from(rows.values()).sort((a,b)=>b.y-a.y).forEach(r=>{
+    r.items.sort((a,b)=>a.x-b.x);
+    let s='';
+    r.items.forEach((it,i)=>{if(i&&it.x-r.items[i-1].x>16)s+=' ';s+=it.s});
+    const t=s.replace(/\s+/g,' ').trim();
+    if(t)out.push(t);
+  });
+  return out;
+}
+async function pdfPageImage(page){
+  const base=page.getViewport({scale:1});
+  const scale=Math.min(2.5,2000/Math.max(base.width,base.height))||1;
+  const viewport=page.getViewport({scale:scale});
+  const c=document.createElement('canvas');
+  c.width=Math.ceil(viewport.width);c.height=Math.ceil(viewport.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:viewport}).promise;
+  return c;
+}
+async function ocrCanvas(canvas,onProgress){
+  await loadTess();
+  const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
+  const res=await Tesseract.recognize(blob,'eng+ind',{logger:m=>{if(onProgress&&m.status==='recognizing text'&&m.progress!=null)onProgress(m.progress)}});
+  return (res&&res.data&&res.data.text)||'';
+}
+async function pdfLines(file,onProgress){
   await loadPdfJs();
   const data=new Uint8Array(await file.arrayBuffer());
   const doc=await window.pdfjsLib.getDocument({data:data,isEvalSupported:false,useSystemFonts:true}).promise;
   const lines=[];
   for(let p=1;p<=doc.numPages;p++){
-    const page=await doc.getPage(p),tc=await page.getTextContent(),rows=new Map();
-    tc.items.forEach(it=>{
-      if(!it.str||!it.str.trim())return;
-      const k=Math.round(it.transform[5]/2);
-      if(!rows.has(k))rows.set(k,{y:it.transform[5],items:[]});
-      rows.get(k).items.push({x:it.transform[4],s:it.str});
-    });
-    Array.from(rows.values()).sort((a,b)=>b.y-a.y).forEach(r=>{
-      r.items.sort((a,b)=>a.x-b.x);
-      let s='';
-      r.items.forEach((it,i)=>{if(i&&it.x-r.items[i-1].x>16)s+=' ';s+=it.s});
-      const t=s.replace(/\s+/g,' ').trim();
-      if(t)lines.push(t);
-    });
+    const page=await doc.getPage(p),tc=await page.getTextContent();
+    const pageLines=pdfPageLines(tc.items);
+    if(pageLines.join('').length>=40){
+      if(onProgress)onProgress(p,doc.numPages,'text');
+      pageLines.forEach(l=>lines.push(l));
+    }else{
+      // No text layer: this page is a scan or a photo, so read it with OCR.
+      if(onProgress)onProgress(p,doc.numPages,'scan');
+      const text=await ocrCanvas(await pdfPageImage(page),pr=>{if(onProgress)onProgress(p,doc.numPages,'scan',pr)});
+      text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>lines.push(l));
+    }
+    if(page.cleanup)page.cleanup();
   }
   if(doc.destroy)doc.destroy();
   return lines;
@@ -1241,9 +1272,11 @@ $('pdfimp').onclick=()=>{$('pdffile').value='';$('pdffile').click()};
 $('pdffile').onchange=function(){
   const f=this.files&&this.files[0];if(!f)return;
   const m=$('pdfmsg');m.className='sub';m.textContent='Reading PDF...';
-  pdfLines(f).then(lines=>{
+  pdfLines(f,(page,total,kind,prog)=>{
+    m.textContent='Reading PDF... page '+page+' of '+total+' ('+kind+(prog!=null?' '+Math.round(prog*100)+'%':'')+')';
+  }).then(lines=>{
     pdfRows=parsePdfRows(lines);drawPdfRows();
-    if(!pdfRows.length){m.className='sub impmsg-bad';m.textContent='No transactions found in this PDF. Try a statement with date and amount columns, or import a CSV instead.';return}
+    if(!pdfRows.length){m.className='sub impmsg-bad';m.textContent='No transactions found in this PDF. Try a sharper scan, or a statement with date and amount columns.';return}
     m.className='sub impmsg-ok';m.textContent=pdfRows.length+(pdfRows.length===1?' row':' rows')+' found. Check them, then approve.';
     try{$('pdfrev').scrollIntoView({behavior:'smooth',block:'start'})}catch(e){}
   }).catch(e=>{
@@ -1522,6 +1555,7 @@ const PT=[
   [/^Read partly\. Please enter the (.+) yourself\.$/,m=>`Terbaca sebagian. Mohon isi ${m[1].replace('date','tanggal').replace('amount','jumlah').replace(' and ',' dan ')} sendiri.`],
   [/^Editing (.+?) \u00b7 (.+?)\. Change anything, then save\.$/,m=>`Mengubah ${m[1]} · ${w(m[2])}. Ubah apa pun, lalu simpan.`],
   [/^(\d+) rows? found\. Check them, then approve\.$/,m=>`${m[1]} baris ditemukan. Periksa, lalu setujui.`],
+  [/^Reading PDF\.\.\. page (\d+) of (\d+) \((text|scan)(?: (\d+)%)?\)$/,m=>`Membaca PDF... halaman ${m[1]} dari ${m[2]} (${m[3]==='scan'?'pindai':'teks'}${m[4]?', '+m[4]+'%':''})`],
   [/^Approved: (\d+) transactions? added to the list below\.$/,m=>`Disetujui: ${m[1]} transaksi ditambahkan ke daftar di bawah.`],
   [/^(\d+) transactions? imported from PDF\.$/,m=>`${m[1]} transaksi diimpor dari PDF.`]
 ];
