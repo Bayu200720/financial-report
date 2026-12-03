@@ -1185,18 +1185,28 @@ function pdfPageLines(items){
 }
 async function pdfPageImage(page){
   const base=page.getViewport({scale:1});
-  const scale=Math.min(2.5,2000/Math.max(base.width,base.height))||1;
+  const scale=Math.max(1,Math.min(3,2600/Math.max(base.width,base.height)));
   const viewport=page.getViewport({scale:scale});
   const c=document.createElement('canvas');
   c.width=Math.ceil(viewport.width);c.height=Math.ceil(viewport.height);
   await page.render({canvasContext:c.getContext('2d'),viewport:viewport}).promise;
   return c;
 }
+let ocrWorkerP=null,ocrProgress=null;
+function ocrWorker(){
+  if(ocrWorkerP)return ocrWorkerP;
+  ocrWorkerP=loadTess()
+    .then(()=>Tesseract.createWorker('eng+ind',1,{logger:m=>{if(ocrProgress&&m.status==='recognizing text')ocrProgress(m.progress)}}))
+    .then(w=>w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}).then(()=>w))
+    .catch(e=>{ocrWorkerP=null;throw e});
+  return ocrWorkerP;
+}
 async function ocrCanvas(canvas,onProgress){
-  await loadTess();
+  const w=await ocrWorker();
   const blob=await new Promise(ok=>canvas.toBlob(ok,'image/png'));
-  const res=await Tesseract.recognize(blob,'eng+ind',{logger:m=>{if(onProgress&&m.status==='recognizing text'&&m.progress!=null)onProgress(m.progress)}});
-  return (res&&res.data&&res.data.text)||'';
+  ocrProgress=onProgress||null;
+  try{const res=await w.recognize(blob);return (res&&res.data&&res.data.text)||''}
+  finally{ocrProgress=null}
 }
 async function pdfLines(file,onProgress){
   await loadPdfJs();
@@ -1222,28 +1232,36 @@ async function pdfLines(file,onProgress){
 }
 function pdfNumber(v){const n=normAmount(v);return isNaN(n)?0:Math.abs(n)}
 function parsePdfRows(lines){
-  const out=[],seen={};
-  const dateRe=/(\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}|\d{4}[\/.\-]\d{1,2}[\/.\-]\d{1,2}|\d{1,2}\s+(?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)[a-z]*\s+\d{2,4})/i;
+  const out=[],seen={},yearHint=pdfYear(lines);
   const numRe=/\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d+(?:[.,]\d{2})/g;
-  const skip=/(saldo\s*awal|saldo\s*akhir|total\s*mutasi|total\s*debit|total\s*kredit|bunga|pajak|halaman|page\s*\d+|cetak|dicetak|printed)/i;
+  const skip=/(saldo\s*awal|saldo\s*akhir|total\s*mutasi|total\s*debit|total\s*kredit|bunga|pajak|halaman|page\s*\d+|cetak|dicetak|printed|periode|nomor rekening)/i;
   const inW=/\b(cr|kredit|masuk|menerima|terima|setoran|deposit|refund|cashback|dana masuk|transfer masuk)\b/i;
   const outW=/\b(tarik|penarikan|pembayaran|pembelian|mengirim|transfer keluar|belanja|biaya|admin|fee|angsuran|tagihan)\b/i;
-  lines.forEach(line=>{
-    const dm=line.match(dateRe);if(!dm)return;
+  function amountsOf(text){
+    return (text.replace(/\b(saldo|balance)\b[^0-9]{0,12}(\d[\d.,]*)/ig,' ').match(numRe)||[])
+      .map(pdfNumber).filter(n=>n>0&&n<1e12);
+  }
+  lines.forEach((line,i)=>{
     if(skip.test(line))return;
-    const date=normDate(dm[1]);if(!validDate(date))return;
-    let rest=line.replace(dm[1],' ');
-    rest=rest.replace(/\b(saldo|balance)\b[^0-9]{0,10}(\d[\d.,]*)/ig,' ');
-    const nums=(rest.match(numRe)||[]).map(pdfNumber).filter(n=>n>0&&n<1e12);
+    const date=pdfDateIn(line,yearHint);if(!date)return;
+    let nums=amountsOf(line);
+    if(!nums.length){
+      // OCR often wraps a row: the amount lands on the next line.
+      for(let k=1;k<=2&&i+k<lines.length;k++){
+        if(pdfDateIn(lines[i+k],yearHint))break;
+        const next=amountsOf(lines[i+k]);
+        if(next.length){nums=next;break}
+      }
+    }
     if(!nums.length)return;
     const amount=nums[0];
-    const desc=rest.replace(numRe,' ').replace(/[|;]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
+    const desc=line.replace(numRe,' ').replace(/[|;]/g,' ').replace(/\s+/g,' ').trim().slice(0,80);
     const type=inW.test(line)&&!outW.test(line)?'income':'expense';
     const key=date+'|'+amount+'|'+desc.slice(0,24);
     if(seen[key])return;seen[key]=1;
     out.push({on:true,date:date,amount:amount,desc:desc||'PDF import',type:type});
   });
-  return out;
+  return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
 function drawPdfRows(){
   $('pdfrev').hidden=!pdfRows.length;
