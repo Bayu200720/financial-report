@@ -607,7 +607,8 @@ h1{padding:0}
   <section class="card u-m0014">
     <h2>NFC card test</h2>
     <p class="sub">Hold the back of your phone against an e-money card, then tap Scan NFC. This test shows what the phone can read from the card. It does not change any of your records.</p>
-    <div class="nfc-actions"><button type="button" class="btn" id="nfcscan">Scan NFC</button><button type="button" class="btn ghost" id="nfcstop" hidden>Stop</button></div>
+    <p class="sub">Web NFC only reads NDEF tags. A card's balance and transaction history sit in a protected area that this page cannot read, and the history itself lives at the issuer. Use Import for e-money or bank statements, and notifications for live entries.</p>
+    <div class="nfc-actions"><button type="button" class="btn" id="nfcscan">Scan NFC</button><button type="button" class="btn ghost" id="nfcstop" hidden>Stop</button><button type="button" class="btn ghost" id="nfcimport">Import statement instead</button></div>
     <div class="sub u-mt8" id="nfcstatus" role="status" aria-live="polite"></div>
   </section>
   <section class="card u-m0" id="nfcres" hidden>
@@ -1356,6 +1357,9 @@ $('pdfapprove').onclick=()=>{
   pick.forEach((r,i)=>{
     const cat=addCategory(r.type,r.type==='income'?'Other income':'Other expense');
     const rec={id:base+i,date:r.date,category:cat,desc:r.desc||'PDF import',amount:r.amount,type:r.type};
+    // Move the matching e-money/bank card when the description names it (GoPay, OVO, BCA, ...).
+    const acc=accountForSource(r.desc||'');
+    if(acc)rec.links=[{t:'asset',dir:r.type==='income'?'in':'out',cat:accLabel(acc,accts),amt:r.amount,acc:acc.id}];
     balanceEntry(rec);tx.push(rec);
   });
   save();pdfRows=[];$('pdfrev').hidden=true;$('pdfmsg').className='sub';$('pdfmsg').textContent='';
